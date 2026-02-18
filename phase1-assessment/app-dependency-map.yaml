@@ -1,0 +1,357 @@
+# Application Dependency Map for IdP Migration
+# Maps applications to their identity dependencies
+
+metadata:
+  created: "2024-01-15"
+  version: "1.0"
+  author: "IAM Migration Team"
+
+# Application inventory with identity dependencies
+applications:
+
+  # =============================================================================
+  # WAVE 1: Low Risk Applications (Development, Documentation)
+  # =============================================================================
+  wave1_low_risk:
+
+    - name: "internal-wiki"
+      description: "Internal documentation wiki (Confluence-like)"
+      criticality: "low"
+      users: 150
+      auth_method: "oidc"
+      current_idp: "keycloak"
+      keycloak_client: "wiki-client"
+      dependencies:
+        - type: "group_membership"
+          groups: ["developers", "documentation-team", "all-employees"]
+        - type: "attribute"
+          attributes: ["department", "title"]
+      migration:
+        target: "okta_oidc"
+        effort: "low"
+        okta_app_type: "OIDC - Web Application"
+        notes: "Standard OIDC flow, no special requirements"
+
+    - name: "dev-portal"
+      description: "Developer self-service portal"
+      criticality: "low"
+      users: 75
+      auth_method: "oidc"
+      current_idp: "keycloak"
+      keycloak_client: "devportal-client"
+      dependencies:
+        - type: "group_membership"
+          groups: ["developers", "devops"]
+        - type: "role"
+          roles: ["developer", "admin"]
+      migration:
+        target: "okta_oidc"
+        effort: "low"
+        okta_app_type: "OIDC - SPA"
+
+    - name: "gitlab"
+      description: "Source code management"
+      criticality: "medium"
+      users: 200
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "gitlab-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["developers", "contractors", "devops"]
+        - type: "attribute"
+          attributes: ["email", "name", "groups"]
+      migration:
+        target: "okta_saml"
+        effort: "low"
+        okta_app_type: "SAML - From Catalog (GitLab)"
+        notes: "Use Okta app catalog for GitLab"
+
+  # =============================================================================
+  # WAVE 2: Medium Risk Applications (Business Applications)
+  # =============================================================================
+  wave2_medium_risk:
+
+    - name: "hr-system"
+      description: "Human Resources management system"
+      criticality: "medium"
+      users: 50
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "hr-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["hr-team", "managers", "executives"]
+        - type: "attribute"
+          attributes: ["employee_id", "department", "manager"]
+        - type: "vault_secret"
+          path: "secret/hr-system/api-key"
+      migration:
+        target: "okta_saml"
+        effort: "medium"
+        okta_app_type: "SAML - Custom"
+        notes: "Requires attribute mapping for employee_id"
+
+    - name: "salesforce"
+      description: "CRM platform"
+      criticality: "high"
+      users: 120
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "salesforce-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["sales", "sales-managers", "executives"]
+        - type: "attribute"
+          attributes: ["email", "department", "title"]
+        - type: "jit_provisioning"
+          enabled: true
+      migration:
+        target: "okta_saml"
+        effort: "low"
+        okta_app_type: "SAML - From Catalog (Salesforce)"
+        notes: "Pre-built Okta integration available"
+
+    - name: "slack"
+      description: "Team collaboration"
+      criticality: "high"
+      users: 500
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "slack-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["all-employees"]
+        - type: "scim_provisioning"
+          enabled: false
+      migration:
+        target: "okta_saml"
+        effort: "low"
+        okta_app_type: "SAML - From Catalog (Slack)"
+        notes: "Enable SCIM provisioning during migration"
+
+    - name: "jira"
+      description: "Project management and issue tracking"
+      criticality: "medium"
+      users: 200
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "jira-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["developers", "product", "qa"]
+      migration:
+        target: "okta_saml"
+        effort: "low"
+        okta_app_type: "SAML - From Catalog (Jira)"
+
+  # =============================================================================
+  # WAVE 3: Critical Applications (Production, Customer-Facing)
+  # =============================================================================
+  wave3_critical:
+
+    - name: "customer-portal"
+      description: "Customer-facing web application"
+      criticality: "critical"
+      users: 10000  # customers
+      auth_method: "oidc"
+      current_idp: "keycloak"
+      keycloak_client: "customer-portal"
+      dependencies:
+        - type: "custom_claims"
+          claims: ["customer_id", "subscription_tier", "permissions"]
+        - type: "vault_secret"
+          path: "secret/customer-portal/db-credentials"
+        - type: "external_idp"
+          providers: ["google", "microsoft"]
+      migration:
+        target: "okta_customer_identity"
+        effort: "high"
+        okta_app_type: "Okta Customer Identity Cloud (Auth0)"
+        notes: "Consider Auth0 for customer identity; maintain social login"
+
+    - name: "admin-console"
+      description: "Internal admin console for customer support"
+      criticality: "critical"
+      users: 25
+      auth_method: "oidc"
+      current_idp: "keycloak"
+      keycloak_client: "admin-console"
+      dependencies:
+        - type: "group_membership"
+          groups: ["support-tier1", "support-tier2", "admins"]
+        - type: "role"
+          roles: ["read-only", "editor", "admin"]
+        - type: "vault_secret"
+          path: "secret/admin-console/api-keys"
+        - type: "mfa_required"
+          policy: "always"
+      migration:
+        target: "okta_oidc"
+        effort: "medium"
+        okta_app_type: "OIDC - Web Application"
+        notes: "Requires strong MFA policy; consider OGA for zero-trust"
+
+    - name: "aws-console"
+      description: "AWS Management Console access"
+      criticality: "critical"
+      users: 50
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "aws-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["aws-admins", "aws-developers", "aws-readonly"]
+        - type: "attribute"
+          attributes: ["aws_role", "aws_session_duration"]
+        - type: "vault_secret"
+          path: "aws/"
+          note: "Dynamic AWS credentials"
+      migration:
+        target: "okta_saml"
+        effort: "medium"
+        okta_app_type: "SAML - From Catalog (AWS)"
+        notes: "Map groups to AWS IAM roles; retire Vault AWS engine"
+
+    - name: "azure-portal"
+      description: "Azure Management Portal"
+      criticality: "critical"
+      users: 30
+      auth_method: "saml"
+      current_idp: "keycloak"
+      keycloak_client: "azure-saml"
+      dependencies:
+        - type: "group_membership"
+          groups: ["azure-admins", "azure-contributors"]
+      migration:
+        target: "okta_saml"
+        effort: "low"
+        okta_app_type: "SAML - From Catalog (Microsoft Azure)"
+        notes: "Standard Azure SAML integration"
+
+    - name: "production-kubernetes"
+      description: "Production Kubernetes cluster access"
+      criticality: "critical"
+      users: 40
+      auth_method: "oidc"
+      current_idp: "keycloak"
+      keycloak_client: "k8s-oidc"
+      dependencies:
+        - type: "group_membership"
+          groups: ["k8s-admins", "k8s-developers", "k8s-readonly"]
+        - type: "vault_secret"
+          path: "kubernetes/"
+          note: "Kubernetes service accounts"
+      migration:
+        target: "okta_oidc"
+        effort: "high"
+        okta_app_type: "OIDC - Custom"
+        notes: "Requires OIDC provider config in K8s; map groups to RBAC"
+
+# =============================================================================
+# Service Accounts (Non-Human Identities)
+# =============================================================================
+service_accounts:
+
+  - name: "cicd-pipeline"
+    description: "CI/CD automation service account"
+    current_auth: "vault_approle"
+    vault_role: "cicd-role"
+    used_by:
+      - "github-actions"
+      - "jenkins"
+    secrets_accessed:
+      - "secret/cicd/*"
+      - "aws/creds/cicd-role"
+    migration:
+      target: "okta_oauth_client_credentials"
+      notes: "Create Okta OAuth app with client_credentials grant"
+
+  - name: "monitoring-agent"
+    description: "Infrastructure monitoring agent"
+    current_auth: "vault_token"
+    secrets_accessed:
+      - "secret/monitoring/api-key"
+    migration:
+      target: "cloud_secrets_manager"
+      notes: "Migrate to AWS Secrets Manager with IAM role access"
+
+  - name: "backup-service"
+    description: "Automated backup service"
+    current_auth: "vault_approle"
+    vault_role: "backup-role"
+    secrets_accessed:
+      - "secret/backup/encryption-key"
+      - "aws/creds/backup-role"
+    migration:
+      target: "cloud_iam_role"
+      notes: "Use AWS IAM role with instance profile"
+
+# =============================================================================
+# Vault Secrets Dependencies
+# =============================================================================
+vault_dependencies:
+
+  kv_secrets:
+    - path: "secret/hr-system/api-key"
+      used_by: ["hr-system"]
+      migration_target: "aws_secrets_manager"
+
+    - path: "secret/customer-portal/db-credentials"
+      used_by: ["customer-portal"]
+      migration_target: "aws_secrets_manager"
+      notes: "Consider AWS RDS IAM authentication"
+
+    - path: "secret/admin-console/api-keys"
+      used_by: ["admin-console"]
+      migration_target: "azure_key_vault"
+
+    - path: "secret/cicd/*"
+      used_by: ["cicd-pipeline"]
+      migration_target: "github_actions_secrets"
+      notes: "Use GitHub Actions OIDC for AWS access"
+
+  dynamic_secrets:
+    - path: "aws/"
+      type: "aws_dynamic"
+      used_by: ["aws-console", "cicd-pipeline", "backup-service"]
+      migration_target: "aws_iam_oidc_federation"
+      notes: "Replace with Okta → AWS OIDC federation"
+
+    - path: "database/"
+      type: "database_dynamic"
+      used_by: ["customer-portal", "hr-system"]
+      migration_target: "cloud_iam_db_auth"
+      notes: "Use cloud-native IAM database authentication"
+
+  pki:
+    - path: "pki/"
+      type: "pki_engine"
+      used_by: ["internal-services"]
+      migration_target: "aws_private_ca"
+      notes: "Migrate to AWS Private CA or OGA for mTLS"
+
+# =============================================================================
+# Migration Summary
+# =============================================================================
+summary:
+  total_applications: 13
+  wave1_count: 3
+  wave2_count: 4
+  wave3_count: 6
+  service_accounts: 3
+  vault_secrets_paths: 10
+
+  estimated_effort:
+    wave1: "1 week"
+    wave2: "2 weeks"
+    wave3: "3 weeks"
+    service_accounts: "1 week"
+    vault_migration: "2 weeks"
+    total: "8-10 weeks"
+
+  risk_areas:
+    - "Customer portal (high user count, custom claims)"
+    - "Production Kubernetes (OIDC configuration complexity)"
+    - "AWS console (IAM role mapping)"
+    - "Vault dynamic credentials (requires architecture change)"

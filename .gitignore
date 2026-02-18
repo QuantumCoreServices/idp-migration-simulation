@@ -1,0 +1,79 @@
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+.terraform.lock.hcl
+crash.log
+
+# Secrets - NEVER COMMIT
+*.pem
+*.key
+*.crt
+secrets.yaml
+credentials.json
+.env
+.env.*
+**/secrets/
+*-secret.json
+*-credentials.json
+
+# Vault tokens
+.vault-token
+
+# Okta tokens
+.okta-token
+
+# AWS credentials
+.aws/credentials
+
+# Azure credentials
+.azure/
+
+# GCP credentials
+*.json
+!package.json
+!tsconfig.json
+!**/examples/*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+npm-debug.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Logs
+*.log
+logs/
+
+# Test outputs
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
